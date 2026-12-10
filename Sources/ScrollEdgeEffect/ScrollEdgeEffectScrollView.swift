@@ -35,7 +35,7 @@ public struct ScrollEdgeEffectScrollView<Content: View>: View {
     length: CGFloat = 40,
     threshold: CGFloat = 1,
     showsIndicators: Bool = true,
-    animation: Animation? = .spring,
+    animation: Animation? = .snappy,
     @ViewBuilder content: () -> Content
   ) {
     self.axes = axes
