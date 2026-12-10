@@ -199,7 +199,7 @@ public extension View {
     edges: Edge.Set = [.top, .bottom],
     length: CGFloat = 40,
     threshold: CGFloat = 1,
-    animation: Animation? = .spring
+    animation: Animation? = .snappy
   ) -> some View {
     modifier(
       ScrollEdgeEffectModifier(
