@@ -24,32 +24,7 @@ Then add `ScrollEdgeEffect` to your target dependencies.
 
 ## Usage
 
-### iOS 17 ScrollView wrapper
-
-On iOS 17, wrap the scroll view with `ScrollEdgeEffectScrollView`.
-
-```swift
-import ScrollEdgeEffect
-import SwiftUI
-
-struct ContentView: View {
-  var body: some View {
-    ScrollEdgeEffectScrollView(.vertical, edges: [.top, .bottom]) {
-      LazyVStack {
-        ForEach(items) { item in
-          ItemRow(item: item)
-        }
-      }
-    }
-  }
-}
-```
-
-`EdgeFadingScrollView` is also available as a shorter alias.
-
-### iOS 18 modifier
-
-On iOS 18 and later, use the modifier when the scroll view already exists.
+Apply the modifier directly to the view that scrolls.
 
 ```swift
 import ScrollEdgeEffect
@@ -64,38 +39,25 @@ struct ContentView: View {
         }
       }
     }
-    .scrollEdgeEffect(
-      edges: [.top, .bottom],
-      length: 40
-    )
+    .scrollEdgeEffect()
   }
 }
 ```
 
-### Manual mask
-
-Use `ScrollEdgeEffect` directly when you want to own the scroll geometry state.
-The `ScrollGeometry` convenience initializer requires iOS 18 or later.
+Choose the edges and the length of the fade when the defaults don't fit.
 
 ```swift
-@State private var visibility = ScrollEdgeEffect.Visibility.hidden
-
-List(0..<100, id: \.self) { index in
-  Text("Item \(index)")
-}
-.onScrollGeometryChange(for: ScrollEdgeEffect.Visibility.self) { geometry in
-  ScrollEdgeEffect.Visibility(scrollGeometry: geometry, edges: [.top, .bottom])
-} action: { _, visibility in
-  self.visibility = visibility
-}
-.mask {
-  ScrollEdgeEffect(
-    edges: [.top, .bottom],
-    length: 40,
-    visibility: visibility
-  )
-}
+.scrollEdgeEffect(edges: .horizontal, length: 8)
 ```
+
+### Layout
+
+The modifier doesn't change the layout. The scroll view extends by `length` past each
+selected edge, and only that extension fades, so content at rest stays aligned with the
+views around it and is never covered by the fade.
+
+Leave at least `length` of space next to a faded edge. At the edge of the screen, the fade
+falls outside the visible area.
 
 ## License
 
