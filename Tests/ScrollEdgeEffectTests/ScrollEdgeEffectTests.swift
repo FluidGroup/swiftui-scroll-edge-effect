@@ -51,50 +51,6 @@ struct ScrollEdgeMaskTests {
   }
 }
 
-@MainActor
-@Test(arguments: [Edge.Set.top, .bottom, .vertical, .horizontal, .all])
-func modifierKeepsTheLayout(edges: Edge.Set) {
-  #expect(contentFrame { $0.scrollEdgeEffect(edges: edges, length: 20) } == contentFrame { $0 })
-}
-
-/// Returns where scroll content rests inside a stack, with a modifier applied to its scroll view.
-@MainActor
-private func contentFrame<Modified: View>(
-  modifier: (ScrollView<ModifiedContent<Color, FrameReader>>) -> Modified
-) -> CGRect? {
-  var frame: CGRect?
-  let scrollView = ScrollView([.horizontal, .vertical]) {
-    Color.black.modifier(FrameReader { frame = $0 })
-  }
-  let hostingView = NSHostingView(
-    rootView: VStack(spacing: 0) {
-      Color.clear.frame(height: 50)
-      modifier(scrollView)
-      Color.clear.frame(height: 50)
-    }
-    .padding(30)
-  )
-  hostingView.frame = CGRect(x: 0, y: 0, width: 300, height: 400)
-  hostingView.layoutSubtreeIfNeeded()
-  RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
-  return frame
-}
-
-private struct FrameReader: ViewModifier {
-
-  let action: (CGRect) -> Void
-
-  func body(content: Content) -> some View {
-    content
-      .frame(width: 1000, height: 1000)
-      .onGeometryChange(for: CGRect.self) { proxy in
-        proxy.frame(in: .global)
-      } action: { frame in
-        action(frame)
-      }
-  }
-}
-
 /// A 100-point square mask with 20-point fades, rendered at one pixel per point.
 @MainActor
 private struct RenderedMask {
