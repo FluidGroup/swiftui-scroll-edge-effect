@@ -2,55 +2,87 @@ import SwiftUI
 import Testing
 @testable import ScrollEdgeEffect
 
-@Test
-@available(iOS 18.0, macOS 15.0, *)
-func visibilityShowsScrollableEdgesWhenVisibleRectIsInsideContent() {
-  let visibility = ScrollEdgeEffect.Visibility(
-    scrollGeometry: ScrollGeometry(
-      contentOffset: CGPoint(x: 20, y: 30),
-      contentSize: CGSize(width: 300, height: 600),
-      contentInsets: EdgeInsets(),
-      containerSize: CGSize(width: 100, height: 200)
-    ),
-    edges: [.top, .bottom, .leading, .trailing]
-  )
+@MainActor
+@Suite
+struct ScrollEdgeMaskTests {
 
-  #expect(visibility.showsTop)
-  #expect(visibility.showsBottom)
-  #expect(visibility.showsLeading)
-  #expect(visibility.showsTrailing)
+  @Test
+  func fadesOnlyTheSelectedEdges() throws {
+    let mask = try RenderedMask(edges: .top)
+
+    #expect(mask.opacity(x: 50, y: 0) < 0.1)
+    #expect(mask.opacity(x: 50, y: 50) == 1)
+    #expect(mask.opacity(x: 50, y: 99) == 1)
+    #expect(mask.opacity(x: 0, y: 50) == 1)
+    #expect(mask.opacity(x: 99, y: 50) == 1)
+  }
+
+  @Test
+  func keepsContentOpaqueBeyondTheFadeLength() throws {
+    let mask = try RenderedMask(edges: .all)
+
+    for (x, y) in [(50, 21), (50, 78), (21, 50), (78, 50)] {
+      #expect(mask.opacity(x: x, y: y) == 1)
+    }
+  }
+
+  @Test
+  func fadesBothAxesAcrossTheCorners() throws {
+    let mask = try RenderedMask(edges: .all)
+
+    #expect(mask.opacity(x: 0, y: 10) < 0.1)
+    #expect(mask.opacity(x: 10, y: 0) < 0.1)
+    #expect(mask.opacity(x: 10, y: 10) < mask.opacity(x: 50, y: 10))
+  }
+
+  @Test(arguments: [
+    (LayoutDirection.leftToRight, 0, 99),
+    (LayoutDirection.rightToLeft, 99, 0),
+  ])
+  func leadingFadeFollowsLayoutDirection(
+    layoutDirection: LayoutDirection,
+    leadingX: Int,
+    trailingX: Int
+  ) throws {
+    let mask = try RenderedMask(edges: .leading, layoutDirection: layoutDirection)
+
+    #expect(mask.opacity(x: leadingX, y: 50) < 0.1)
+    #expect(mask.opacity(x: trailingX, y: 50) == 1)
+  }
 }
 
-@Test
-@available(iOS 18.0, macOS 15.0, *)
-func visibilityHidesEdgesWhenVisibleRectTouchesContentBounds() {
-  let visibility = ScrollEdgeEffect.Visibility(
-    scrollGeometry: ScrollGeometry(
-      contentOffset: CGPoint(x: 0, y: 0),
-      contentSize: CGSize(width: 100, height: 200),
-      contentInsets: EdgeInsets(),
-      containerSize: CGSize(width: 100, height: 200)
-    ),
-    edges: [.top, .bottom, .leading, .trailing]
-  )
+/// A 100-point square mask with 20-point fades, rendered at one pixel per point.
+@MainActor
+private struct RenderedMask {
 
-  #expect(!visibility.showsTop)
-  #expect(!visibility.showsBottom)
-  #expect(!visibility.showsLeading)
-  #expect(!visibility.showsTrailing)
-}
+  private let pixels: [UInt8]
 
-@Test
-func visibilityCanBeCreatedFromExplicitEdgeFlagsOnIOS17() {
-  let visibility = ScrollEdgeEffect.Visibility(
-    showsTop: true,
-    showsBottom: false,
-    showsLeading: true,
-    showsTrailing: false
-  )
+  init(edges: Edge.Set, layoutDirection: LayoutDirection = .leftToRight) throws {
+    let renderer = ImageRenderer(
+      content: ScrollEdgeMask(edges: edges, length: 20)
+        .frame(width: 100, height: 100)
+        .environment(\.layoutDirection, layoutDirection)
+    )
+    renderer.scale = 1
+    let image = try #require(renderer.cgImage)
 
-  #expect(visibility.showsTop)
-  #expect(!visibility.showsBottom)
-  #expect(visibility.showsLeading)
-  #expect(!visibility.showsTrailing)
+    var pixels = [UInt8](repeating: 0, count: 100 * 100 * 4)
+    let context = try #require(
+      CGContext(
+        data: &pixels,
+        width: 100,
+        height: 100,
+        bitsPerComponent: 8,
+        bytesPerRow: 400,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+      )
+    )
+    context.draw(image, in: CGRect(x: 0, y: 0, width: 100, height: 100))
+    self.pixels = pixels
+  }
+
+  func opacity(x: Int, y: Int) -> Double {
+    Double(pixels[(y * 100 + x) * 4 + 3]) / 255
+  }
 }
