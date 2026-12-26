@@ -31,7 +31,13 @@ struct ScrollEdgeMask: View {
   let edges: Edge.Set
   let length: CGFloat
 
+  @Environment(\.layoutDirection) private var layoutDirection
+
   var body: some View {
+    let isRightToLeft = layoutDirection == .rightToLeft
+    let left: Edge.Set = isRightToLeft ? .trailing : .leading
+    let right: Edge.Set = isRightToLeft ? .leading : .trailing
+
     VStack(spacing: 0) {
       if edges.contains(.top) {
         ramp(from: .top, to: .bottom)
@@ -47,18 +53,20 @@ struct ScrollEdgeMask: View {
     }
     .mask {
       HStack(spacing: 0) {
-        if edges.contains(.leading) {
+        if edges.contains(left) {
           ramp(from: .leading, to: .trailing)
             .frame(width: length)
         }
 
         Color.black
 
-        if edges.contains(.trailing) {
+        if edges.contains(right) {
           ramp(from: .trailing, to: .leading)
             .frame(width: length)
         }
       }
+      // Gradients don't mirror on iOS 17, so the edges are resolved to left and right above.
+      .environment(\.layoutDirection, .leftToRight)
     }
   }
 
